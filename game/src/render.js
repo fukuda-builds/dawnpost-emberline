@@ -448,6 +448,41 @@
     return p;
   }
 
+  /* Golden letters: glowing envelopes bobbing off the racing line. */
+  function drawLetters(ctx, proj, letters, t) {
+    (letters || []).forEach(function (L) {
+      if (L.got) return;
+      var p = proj.pt(L.x, L.z, L.alt + Math.sin(t * 2.2 + L.x * 0.01) * 5);
+      if (!p || p.fwd > 2600) return;
+      var s = Math.max(5, 17 * p.s);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      var glow = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 2.1);
+      glow.addColorStop(0, 'rgba(255,205,90,0.55)');
+      glow.addColorStop(1, 'rgba(255,205,90,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(0, 0, s * 2.1, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(Math.sin(t * 1.7 + L.z * 0.01) * 0.22);
+      ctx.fillStyle = '#ffd76b';
+      ctx.strokeStyle = '#8a5a14'; ctx.lineWidth = Math.max(1, s * 0.09);
+      ctx.beginPath(); ctx.rect(-s, -s * 0.68, s * 2, s * 1.36); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(138,90,20,0.85)';
+      ctx.beginPath();
+      ctx.moveTo(-s, -s * 0.68); ctx.lineTo(0, s * 0.12); ctx.lineTo(s, -s * 0.68);
+      ctx.moveTo(-s, s * 0.68); ctx.lineTo(-s * 0.18, -s * 0.05);
+      ctx.moveTo(s, s * 0.68); ctx.lineTo(s * 0.18, -s * 0.05);
+      ctx.stroke();
+      ctx.fillStyle = '#fff6d8';
+      for (var i = 0; i < 4; i++) {
+        var a = t * 2.6 + i * Math.PI / 2 + L.x;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * s * 1.45, Math.sin(a) * s * 1.05, Math.max(1.2, s * 0.11), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    });
+  }
+
   function drawClouds(ctx, proj, clouds, behind) {
     clouds.forEach(function (c) {
       var p = proj.pt(c.x, c.z, c.alt);
@@ -775,6 +810,7 @@
       var rw = DE.world.runway;
       objectivePt = proj.pt(rw.x, rw.z - 120, rw.elev + 10);
     }
+    drawLetters(ctx, proj, st.letters || [], t);
     drawCrates(ctx, proj, st.crates || []);
     drawBirds(ctx, proj, st.birds || [], t);
     drawParticles(ctx, proj, st.particles || []);

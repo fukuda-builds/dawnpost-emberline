@@ -52,7 +52,8 @@
       if (Math.abs(mx) > 0.12) rollIn = DE.clamp(mx * 1.4, -1, 1);
       if (Math.abs(my) > 0.12) pitchIn = DE.clamp(my * 1.4, -1, 1);
     }
-    return { throttleDelta: throttleDelta, pitchIn: pitchIn, rollIn: rollIn };
+    return { throttleDelta: throttleDelta, pitchIn: pitchIn, rollIn: rollIn,
+             boost: down('ShiftLeft') || down('ShiftRight') };
   }
 
   DE.input = {

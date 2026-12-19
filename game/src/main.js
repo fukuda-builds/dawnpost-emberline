@@ -25,6 +25,7 @@
       plane: null, sortie: DE.missions.SORTIES[0], sortieIdx: 0,
       rings: null, ringIdx: 0, buoys: null, buoyIdx: 0,
       crates: [], cratesLeft: 0, dropCooldown: 0,
+      letters: [], lettersGot: 0,
       birds: [], clouds: DE.world.makeClouds(), particles: [], popups: [],
       score: 0, sortieScore: 0, sortieScores: [], medals: [],
       combo: 0, comboTimer: 0,
@@ -71,6 +72,8 @@
     st.sortieScore = 0;
     st.combo = 0; st.comboTimer = 0;
     st.crates = []; st.birds = []; st.particles = []; st.popups = [];
+    st.letters = DE.missions.letterCourse(st.sortie.id);
+    st.lettersGot = 0;
     st.landingPhase = false;
     st.rings = null; st.buoys = null;
     if (st.sortie.kind === 'rings' || st.sortie.kind === 'landing') {
@@ -208,6 +211,27 @@
         updateObjective();
       }
     }
+  }
+
+  function updateLetters() {
+    var p = st.plane;
+    (st.letters || []).forEach(function (L) {
+      if (L.got) return;
+      var d = Math.sqrt(DE.dist2(p.x, p.z, L.x, L.z));
+      if (d < 52 && Math.abs(p.alt - L.alt) < 42) {
+        L.got = true;
+        st.lettersGot += 1;
+        st.sortieScore += 150;
+        p.fuel = Math.min(p.fuelMax, p.fuel + 4);
+        DE.audio.letter();
+        burst(L.x, L.z, L.alt, '#ffd76b', 30, 18, 6);
+        popup('✉ GOLDEN LETTER +150', DE.W / 2, 300, '#ffd76b', 34);
+        if (st.lettersGot >= st.letters.length) {
+          st.sortieScore += 300;
+          message('Every golden letter collected — +300 bonus!', 3);
+        }
+      }
+    });
   }
 
   function dropCrate() {
@@ -400,10 +424,25 @@
         alpha: p.hull < 45 ? 0.75 : 0.32, life: 0.8, maxLife: 0.8
       });
     }
+    /* Wingtip vapour when banked hard or boosting. */
+    if (Math.abs(st.plane.bank) > 0.42 || st.plane.boosting) {
+      var pp = st.plane;
+      [-1, 1].forEach(function (side) {
+        var lx = Math.cos(pp.heading) * side * 30, lz = Math.sin(pp.heading) * side * 30;
+        st.particles.push({
+          world: true, x: pp.x + lx, z: pp.z + lz,
+          alt: pp.alt - Math.sin(pp.bank) * side * 9,
+          vx: -Math.sin(pp.heading) * 6, vz: Math.cos(pp.heading) * 6, vy: -0.5,
+          size: 5, grow: 1.9, color: pp.boosting ? '#ffb35c' : '#fff6e3',
+          alpha: 0.5, life: 0.85, maxLife: 0.85
+        });
+      });
+    }
     if (st.plane.alt < 26 && DE.world.groundHeightAt(st.plane.x, st.plane.z) <= 3 &&
         Math.random() < 0.5) {
       burst(st.plane.x, st.plane.z, 2, '#dfe9ff', 3, 13, 6, 0.8);
     }
+    updateLetters();
     updateRings();
     if (st.screen !== 'flying') return;
     updateCrates(dt);
@@ -494,6 +533,7 @@
       st.plane = scenicPlane(-40, -80, 205, 0.06, 0.22, 58, 0.66);
       st.rings = DE.missions.ringCourse(1);
       st.ringIdx = 0;
+      st.letters = DE.missions.letterCourse(1);
       st.planeOpts = { y: 128, scale: 0.82 };
     } else if (name === 'landing') {
       st.screen = 'flying';
@@ -507,6 +547,8 @@
       st.plane = scenicPlane(110, -4820, 70, 0.055, -0.16, 47, 0.34);
       st.plane.pitch = -0.06; st.plane.vy = -3.4;
       st.plane.fuel = 41; st.plane.hull = 76;
+      st.letters = DE.missions.letterCourse(3); st.lettersGot = 2;
+      st.letters[0].got = true; st.letters[1].got = true;
       st.score = 3120; st.sortieScore = 1480; st.combo = 0;
       st.windNow = { x: 11.5, z: -2 };
       st.objectiveText = 'Line up on the lit runway — slow, shallow, wings level';
@@ -553,6 +595,7 @@
          lighthouse (beam sweeping right) mid-right. */
       st.plane = scenicPlane(-100, -470, 216, -0.31, -0.34, 66, 0.76);
       st.plane.fuel = 72; st.plane.hull = 88;
+      st.letters = DE.missions.letterCourse(1); st.lettersGot = 1;
       st.score = 0; st.sortieScore = 1185; st.combo = 3;
       st.windNow = { x: 2.5, z: 0 };
       st.objectiveText = 'Ring 2 of 8 — centre it for combo';

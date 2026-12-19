@@ -102,6 +102,7 @@
       tone(base * 1.5, 0.42, 'sine', 0.14, null, 0.07);
     },
     drop: function () { tone(520, 0.5, 'sine', 0.12, 180); },
+    letter: function () { tone(1318, 0.16, 'sine', 0.14); tone(1760, 0.24, 'sine', 0.12, null, 0.09); },
     splash: function (good) {
       noiseBurst(0.4, 900, 0.22);
       if (good) { tone(880, 0.3, 'triangle', 0.18); tone(1320, 0.4, 'triangle', 0.14, null, 0.09); }

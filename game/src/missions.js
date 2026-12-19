@@ -74,6 +74,22 @@
     ];
   }
 
+  /* Golden letters: optional collectibles strung between objectives,
+     a little off the racing line so chasing them costs a turn. */
+  function letterCourse(sortieId) {
+    var pts;
+    if (sortieId === 1) {
+      pts = [[-130,-680,215],[-10,-1220,205],[240,-1770,225],[-75,-2350,235],
+             [135,-2950,245],[-210,-3550,250],[-150,-4150,225]];
+    } else if (sortieId === 2) {
+      pts = [[-130,-1020,175],[40,-1670,190],[150,-2370,175],
+             [-70,-3070,190],[-60,-3770,180]];
+    } else {
+      pts = [[-60,-3070,235],[90,-3800,195],[-45,-4400,155]];
+    }
+    return pts.map(function (p) { return { x: p[0], z: p[1], alt: p[2], got: false }; });
+  }
+
   function medalFor(sortie, score) {
     if (score >= sortie.medals.gold) return 'Gold';
     if (score >= sortie.medals.silver) return 'Silver';
@@ -111,6 +127,7 @@
     REFITS: REFITS,
     ringCourse: ringCourse,
     buoyCourse: buoyCourse,
+    letterCourse: letterCourse,
     medalFor: medalFor,
     gradeLanding: gradeLanding
   };

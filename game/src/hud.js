@@ -129,9 +129,95 @@
     ctx.restore();
   }
 
+  /* Chart of the archipelago: islands, objectives, golden letters and
+     the plane as a heading arrow, north up. */
+  function drawMinimap(ctx, st, t) {
+    var x = W - 272, y = 146, w = 250, h = 184;
+    panel(ctx, x, y, w, h, 14);
+    text(ctx, 'EMBERLINE CHART', x + w / 2, y + 22, 15, P.dim);
+    var mx = function (wx) { return x + 14 + (wx + 1650) / 3300 * (w - 28); };
+    var mz = function (wz) { return y + 32 + (750 - wz) / 6750 * (h - 62); };
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x + 8, y + 28, w - 16, h - 56); ctx.clip();
+    ctx.fillStyle = 'rgba(61,74,122,0.55)';
+    ctx.fillRect(x + 8, y + 28, w - 16, h - 56);
+    DE.world.islands.forEach(function (isl) {
+      ctx.fillStyle = isl.village ? '#4a7a52' : '#2e4a3f';
+      ctx.beginPath();
+      ctx.ellipse(mx(isl.x), mz(isl.z), Math.max(3, isl.r / 3300 * (w - 28)),
+                  Math.max(2, isl.r / 6750 * (h - 62)), 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    var rw = DE.world.runway;
+    ctx.strokeStyle = '#ffc46b'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(mx(rw.x), mz(rw.z)); ctx.lineTo(mx(rw.x), mz(rw.z - rw.len)); ctx.stroke();
+    (st.letters || []).forEach(function (L) {
+      if (L.got) return;
+      ctx.fillStyle = '#ffd76b';
+      ctx.fillRect(mx(L.x) - 2.5, mz(L.z) - 2, 5, 4);
+    });
+    var objs = st.rings || st.buoys || [];
+    var cur = st.rings ? st.ringIdx : st.buoyIdx;
+    objs.forEach(function (o, i) {
+      ctx.beginPath();
+      ctx.arc(mx(o.x), mz(o.z), i === cur ? 5 + Math.sin(t * 5) * 1.4 : 3, 0, Math.PI * 2);
+      ctx.fillStyle = i < cur ? '#9fe8a8' : (i === cur ? '#fff0b0' : 'rgba(255,215,107,0.65)');
+      ctx.fill();
+    });
+    if (st.landingPhase) {
+      ctx.beginPath(); ctx.arc(mx(rw.x), mz(rw.z - 120), 6 + Math.sin(t * 5) * 1.6, 0, Math.PI * 2);
+      ctx.strokeStyle = '#fff0b0'; ctx.lineWidth = 2.4; ctx.stroke();
+    }
+    var p = st.plane;
+    ctx.translate(mx(p.x), mz(p.z));
+    ctx.rotate(p.heading);
+    ctx.fillStyle = '#fff6e3';
+    ctx.strokeStyle = '#8a3b2a'; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -9); ctx.lineTo(6, 7); ctx.lineTo(0, 3.5); ctx.lineTo(-6, 7);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    text(ctx, '✉ ' + (st.lettersGot || 0) + '/' + ((st.letters || []).length) + ' GOLDEN LETTERS',
+         x + w / 2, y + h - 10, 15, P.ringNext);
+  }
+
+  /* Approach aid on final: localizer + glideslope diamonds, distance
+     to threshold and a target speed, like a brass ILS. */
+  function drawApproach(ctx, st) {
+    if (!st.landingPhase) return;
+    var p = st.plane, rw = DE.world.runway;
+    var info = DE.world.runwayInfo(p.x, p.z);
+    var dist = Math.max(0, Math.round(p.z - rw.z));
+    var idealAlt = rw.elev + dist * 0.052;
+    var glide = DE.clamp((p.alt - idealAlt) / 60, -1, 1);
+    var loc = DE.clamp(info.lateral / 130, -1, 1);
+    var x = W / 2 - 160, y = H - 166, w = 320, h = 92;
+    panel(ctx, x, y, w, h, 12);
+    text(ctx, 'APPROACH · ' + (dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : dist + ' m') +
+              ' · target 92 kt', W / 2, y + 24, 17, P.ringNext);
+    /* Localizer: diamond slides with centreline offset. */
+    text(ctx, 'LOC', x + 34, y + 56, 14, P.dim);
+    ctx.strokeStyle = 'rgba(255,246,227,0.5)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x + 70, y + 50); ctx.lineTo(x + w - 70, y + 50); ctx.stroke();
+    [-0.5, 0, 0.5].forEach(function (k) {
+      ctx.beginPath(); ctx.arc(W / 2 + k * (w - 140), y + 50, 3, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,246,227,0.7)'; ctx.fill();
+    });
+    ctx.save(); ctx.translate(W / 2 + loc * (w / 2 - 70), y + 50); ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = Math.abs(loc) < 0.25 ? P.good : P.warn;
+    ctx.fillRect(-7, -7, 14, 14); ctx.restore();
+    /* Glideslope readout. */
+    var gsTxt = Math.abs(glide) < 0.22 ? 'ON GLIDESLOPE' :
+                (glide > 0 ? 'HIGH — ease her down' : 'LOW — add power');
+    text(ctx, 'GS  ' + gsTxt, W / 2, y + 80, 16,
+         Math.abs(glide) < 0.22 ? P.good : P.warn);
+  }
+
   function drawHUD(ctx, st, scene, t) {
     var p = st.plane;
     compass(ctx, p.heading);
+    drawMinimap(ctx, st, t);
+    drawApproach(ctx, st);
     objectiveArrow(ctx, st, scene.objectivePt);
 
     /* Mission banner, top left. */
@@ -176,7 +262,7 @@
     /* Throttle bar between the right gauges. */
     var tx = W / 2 - 130, ty = H - 44;
     panel(ctx, tx, ty - 24, 260, 44, 10);
-    text(ctx, 'THROTTLE', tx + 16, ty + 6, 15, P.dim, 'left');
+    text(ctx, p.boosting ? 'BOOST!' : 'THROTTLE', tx + 16, ty + 6, 15, p.boosting ? P.warn : P.dim, 'left');
     ctx.fillStyle = 'rgba(255,246,227,0.18)';
     ctx.fillRect(tx + 104, ty - 8, 140, 14);
     var tg = ctx.createLinearGradient(tx + 104, 0, tx + 244, 0);
@@ -238,9 +324,9 @@
     ctx.globalAlpha = pulse;
     text(ctx, 'PRESS ENTER OR CLICK TO FLY', W / 2, 528, 36, P.ringNext);
     ctx.globalAlpha = 1;
-    text(ctx, 'W/S throttle · Arrows pitch/roll · A/D roll · SPACE drop · P pause · H help · M mute',
+    text(ctx, 'W/S throttle · Arrows pitch/roll · SPACE drop · SHIFT boost · P pause · H help · M mute',
          W / 2, 576, 21, P.ink, 'center', '600');
-    text(ctx, 'Hold the mouse button off-centre to steer. Watch fuel, hull and the stall.',
+    text(ctx, 'Chase the golden letters ✉ off the racing line. Watch fuel, hull and the stall.',
          W / 2, 606, 19, P.dim, 'center', '600');
   }
 
@@ -353,13 +439,15 @@
       ['Left / Right, A / D', 'Roll into a bank; bank turns the nose'],
       ['Mouse hold', 'Steer toward the pointer while held'],
       ['SPACE', 'Drop a mail crate (Cargo Run) — lead the buoy'],
+      ['SHIFT', 'Ember boost — fast, but drinks fuel'],
+      ['Golden letters', 'Fly through ✉ for +150 and a splash of fuel'],
       ['P · R · H · M', 'Pause · restart sortie · help · mute'],
       ['', ''],
       ['Watch for', 'Stall below 50 kt · birds · gusts · crosswind drift'],
       ['Landing', 'Line up on the lit strip, slow and shallow, wings level']
     ];
     rows.forEach(function (row, i) {
-      var y = 208 + i * 46;
+      var y = 200 + i * 40;
       if (row[0]) text(ctx, row[0], W / 2 - 392, y, 23, P.ringNext, 'left');
       text(ctx, row[1], W / 2 - 180, y, 22, P.ink, 'left', '600');
     });

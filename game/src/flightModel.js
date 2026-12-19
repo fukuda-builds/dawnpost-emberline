@@ -50,11 +50,12 @@
 
     /* Thrust vs drag vs gravity along the flight path. The big prop refit
        pulls harder and raises the top end. */
-    var thrust = p.throttle * (refits.prop ? 21 : 16.5);
+    p.boosting = !!input.boost && p.fuel > 0 && !p.landed;
+    var thrust = p.throttle * (refits.prop ? 21 : 16.5) + (p.boosting ? 10.5 : 0);
     var drag = 0.0016 * p.speed * p.speed + 1.1;
     var gravity = Math.sin(p.pitch) * 17;
     p.speed += (thrust - drag - gravity) * dt;
-    p.speed = DE.clamp(p.speed, 6, refits.prop ? MAX_SPEED + 12 : MAX_SPEED);
+    p.speed = DE.clamp(p.speed, 6, (refits.prop ? MAX_SPEED + 12 : MAX_SPEED) + (p.boosting ? 16 : 0));
 
     p.stalled = p.speed < STALL_SPEED && !p.landed;
     if (p.stalled) ev.stalled = true;
@@ -72,7 +73,7 @@
     if (p.alt > 620) { p.alt = 620; p.vy = Math.min(p.vy, 0); }
 
     /* Fuel burn is tied to throttle: firewall it and the gauge falls. */
-    p.fuel = Math.max(0, p.fuel - (0.22 + p.throttle * p.throttle * 0.95) * dt);
+    p.fuel = Math.max(0, p.fuel - (0.22 + p.throttle * p.throttle * 0.95 + (p.boosting ? 1.5 : 0)) * dt);
     if (p.fuel <= 0) { p.throttle = 0; ev.flameout = true; }
 
     p.propAngle += dt * (4 + p.throttle * 46 + p.speed * 0.12);
