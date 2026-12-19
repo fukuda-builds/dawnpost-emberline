@@ -6,8 +6,9 @@
 
 Fly the dawn mail plane over the Emberline archipelago: a chase view over
 sea, islands, a lighthouse and lit villages, with brass-rimmed instruments,
-a compass strip, and the rising sun on your wingtip. Three sorties, a
-refit between each, medals for every run — and one storm landing to finish.
+a compass strip, an Emberline chart, and the rising sun on your wingtip.
+Three sorties, a refit between each, medals for every run, golden letters
+hidden off the racing line — and one storm landing to finish.
 
 ## How to play
 
@@ -20,11 +21,16 @@ is synthesized with WebAudio and every pixel is drawn on one canvas.
 - **← → or A / D** — roll into a bank; bank turns the nose
 - **Hold mouse** — steer toward the pointer
 - **SPACE** — drop a mail crate (Cargo Run)
+- **SHIFT** — ember boost: fast, wingtip vapour, drinks fuel
 - **P** pause · **R** restart sortie · **H** help · **M** mute
 
 Watch the airspeed: below about 50 kt the wing stalls and the nose drops.
 Birds, hard water touches and storm gusts all cost hull. Crosswind drifts
-you sideways on every sortie, hardest in the storm.
+you sideways on every sortie, hardest in the storm. Golden letters ✉ bob
+a little off the racing line on every sortie: fly through one for +150
+and a splash of fuel, collect them all for a +300 bonus. The chart (top
+right) plots islands, objectives and letters; on final approach a brass
+localizer/glideslope aid talks you down to the strip.
 
 ## The three sorties
 
