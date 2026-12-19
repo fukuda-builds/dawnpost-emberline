@@ -288,15 +288,22 @@
   function drawRing(ctx, proj, ring, state, t, isNext) {
     var p = proj.pt(ring.x, ring.z, ring.alt);
     if (!p) return null;
-    var r = Math.max(7, 30 * p.s);
-    var pulse = isNext ? 1 + Math.sin(t * 4.2) * 0.05 : 1;
+    var r = Math.max(9, 34 * p.s);
+    var pulse = isNext ? 1 + Math.sin(t * 4.2) * 0.06 : 1;
     r *= pulse;
     ctx.save();
     if (state === 'done') ctx.globalAlpha = 0.35;
-    /* Glow halo, then the lit hoop, then a bright core line. */
+    /* Wide dawn halo behind the next ring so the target reads at a
+       glance, even small on screen; then hoop and bright core line. */
+    if (isNext) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.45, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,170,80,0.16)';
+      ctx.lineWidth = Math.max(6, r * 0.5);
+      ctx.stroke();
+    }
     ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.strokeStyle = isNext ? 'rgba(255,196,107,0.4)' : 'rgba(255,215,107,0.22)';
-    ctx.lineWidth = Math.max(4, r * 0.34);
+    ctx.strokeStyle = isNext ? 'rgba(255,196,107,0.45)' : 'rgba(255,215,107,0.22)';
+    ctx.lineWidth = Math.max(4, r * 0.36);
     ctx.stroke();
     ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.strokeStyle = state === 'done' ? '#9fe8a8' : (isNext ? P.ringNext : P.ring);
