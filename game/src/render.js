@@ -63,20 +63,27 @@
     }
     ctx.globalAlpha = 1;
 
-    /* The rising sun, east of north, with a wide ember glow. */
+    /* The rising sun, east of north, with a wide ember glow. When the sun
+       itself is off-frame, clamp the glow to the frame edge so the dawn
+       still warms that side of the sky. */
     var sunX = proj.bearingX(0.85);
     if (sunX !== null) {
       var sunY = proj.horizon - 118;
-      var glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 380);
-      glow.addColorStop(0, 'rgba(255,243,196,0.95)');
-      glow.addColorStop(0.18, 'rgba(255,196,107,0.55)');
+      var glowX = DE.clamp(sunX, -60, W + 60);
+      var onFrame = sunX > -80 && sunX < W + 80;
+      var glow = ctx.createRadialGradient(glowX, sunY, 8, glowX, sunY, 430);
+      glow.addColorStop(0, onFrame ? 'rgba(255,243,196,0.95)'
+                                   : 'rgba(255,214,150,0.55)');
+      glow.addColorStop(0.18, 'rgba(255,196,107,0.45)');
       glow.addColorStop(1, 'rgba(255,140,70,0)');
       ctx.fillStyle = glow;
-      ctx.fillRect(sunX - 400, sunY - 400, 800, 800);
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 34, 0, Math.PI * 2);
-      ctx.fillStyle = P.sun;
-      ctx.fill();
+      ctx.fillRect(glowX - 440, sunY - 440, 880, 880);
+      if (onFrame) {
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 34, 0, Math.PI * 2);
+        ctx.fillStyle = P.sun;
+        ctx.fill();
+      }
     }
 
     /* Far mountain silhouettes, two parallax layers. */
@@ -131,28 +138,56 @@
       ctx.fillRect(x, y, w, 1.6 + row * 2.2);
     }
     ctx.globalAlpha = 1;
+
+    /* Sun glitter path: a widening column of gold dashes on the water
+       under the sun's azimuth (clamped to the frame edge when the sun is
+       just off-screen), twinkling as it scrolls toward the plane. */
+    var sunX = proj.bearingX(0.85);
+    if (sunX !== null) {
+      var pathX = DE.clamp(sunX, 60, W - 60);
+      var grnd = DE.rng(777);
+      for (var j = 0; j < 110; j++) {
+        var grow = grnd();
+        var gy = proj.horizon + 8 + grow * grow * (H - proj.horizon + 120);
+        var spread = 26 + grow * 230;
+        var gx = pathX + (grnd() - 0.5) * 2 * spread +
+                 Math.sin(t * 1.7 + j * 2.3) * 6;
+        var gw = 8 + grow * 52 * (0.4 + grnd());
+        ctx.globalAlpha = (0.10 + grow * 0.30) *
+                          (0.55 + 0.45 * Math.sin(t * 3.1 + j * 1.93));
+        ctx.fillStyle = j % 4 ? '#ffcf8a' : '#fff0c0';
+        ctx.fillRect(gx - gw / 2, gy, gw, 1.8 + grow * 2.4);
+      }
+      ctx.globalAlpha = 1;
+    }
   }
 
   function islandPolygon(proj, isl, rScale, alt) {
+    /* Keep the ahead points instead of dropping the whole layer when the
+       island is close enough that one rim point slips behind the camera;
+       the chord across the gap sits off-frame or under the plane. */
     var pts = [];
     for (var i = 0; i < 18; i++) {
       var a = (i / 18) * Math.PI * 2;
       var p = proj.pt(isl.x + Math.cos(a) * isl.r * rScale,
                       isl.z + Math.sin(a) * isl.r * rScale, alt);
-      if (!p) return null;
-      pts.push(p);
+      if (p) pts.push(p);
     }
-    return pts;
+    return pts.length >= 3 ? pts : null;
   }
 
   function drawIsland(ctx, proj, isl, t) {
     var centre = proj.pt(isl.x, isl.z, 0);
     if (!centre || centre.fwd > 6800) return;
+    /* Stepped cone: thin sand beach, then green slopes to a lit top, so a
+       close island reads as land rather than one flat sand or green disc. */
     var base = islandPolygon(proj, isl, 1.0, 0);
-    var mid = islandPolygon(proj, isl, 0.66, isl.h * 0.42);
-    var top = islandPolygon(proj, isl, 0.34, isl.h * 0.82);
+    var slope = islandPolygon(proj, isl, 0.87, isl.h * 0.10);
+    var mid = islandPolygon(proj, isl, 0.58, isl.h * 0.45);
+    var top = islandPolygon(proj, isl, 0.24, isl.h * 0.85);
     if (base) poly(ctx, base, P.sand);
-    if (mid) poly(ctx, mid, P.island);
+    if (slope) poly(ctx, slope, P.island);
+    if (mid) poly(ctx, mid, '#38604a');
     if (top) poly(ctx, top, P.islandLit);
 
     /* Dawn-lit rim on the peak. */
@@ -210,17 +245,25 @@
     var top = proj.pt(lh.x, lh.z, ground + lh.h);
     if (!base || !top) return;
     var w = Math.max(3, 13 * base.s);
-    /* Rotating beam. */
+    /* Rotating twin beams, sweeping and fading with distance from the lamp. */
     var beamA = t * 0.55;
     ctx.save();
-    ctx.globalAlpha = 0.16 + 0.08 * Math.sin(beamA * 2);
-    ctx.fillStyle = '#ffe9a8';
-    ctx.beginPath();
-    ctx.moveTo(top.x, top.y);
-    ctx.lineTo(top.x + Math.cos(beamA) * 340 * base.s - 30, top.y + 46 * base.s);
-    ctx.lineTo(top.x + Math.cos(beamA) * 340 * base.s + 30, top.y + 46 * base.s);
-    ctx.closePath();
-    ctx.fill();
+    [1, -1].forEach(function (dir) {
+      var len = 320 * base.s * dir * Math.cos(beamA);
+      var endX = top.x + len, endY = top.y + 34 * base.s;
+      var half = Math.max(4, 20 * base.s);
+      var bg = ctx.createLinearGradient(top.x, top.y, endX, endY);
+      bg.addColorStop(0, 'rgba(255,233,168,' +
+                       (dir > 0 ? 0.34 : 0.16) + ')');
+      bg.addColorStop(1, 'rgba(255,233,168,0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(top.x, top.y);
+      ctx.lineTo(endX, endY - half);
+      ctx.lineTo(endX, endY + half);
+      ctx.closePath();
+      ctx.fill();
+    });
     ctx.restore();
     /* Striped tower. */
     for (var i = 0; i < 4; i++) {
@@ -259,7 +302,7 @@
       var a = proj.pt(rw.x, rw.z - d, rw.elev + 0.5);
       var b = proj.pt(rw.x, rw.z - d - 34, rw.elev + 0.5);
       if (!a || !b) continue;
-      ctx.lineWidth = Math.max(1, 2.4 * a.s);
+      ctx.lineWidth = Math.min(5, Math.max(1, 2.4 * a.s));
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     }
     for (var sIdx = -2; sIdx <= 2; sIdx++) {
@@ -269,12 +312,25 @@
       var s3 = proj.pt(rw.x + sIdx * 8 + 2, rw.z - 8, rw.elev + 0.5);
       if (s0 && s1 && s2 && s3) poly(ctx, [s0, s1, s2, s3], 'rgba(255,246,227,0.9)');
     }
+    /* Approach lights on the centreline south of the threshold, leading
+       the eye (and the plane) onto the strip. */
+    for (var ap = 55; ap <= 190; ap += 45) {
+      var app = proj.pt(rw.x, rw.z + ap, rw.elev + 2);
+      if (!app || app.fwd < 90) continue;
+      var ar = Math.min(6, Math.max(1.8, 3.2 * app.s));
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = '#fff0c0';
+      ctx.beginPath(); ctx.arc(app.x, app.y, ar, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.22;
+      ctx.beginPath(); ctx.arc(app.x, app.y, ar * 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
     /* Edge lights, amber and breathing. */
     for (var e = 0; e <= rw.len; e += 55) {
       [-1, 1].forEach(function (side) {
         var p = proj.pt(rw.x + side * (rw.width / 2 + 3), rw.z - e, rw.elev + 2);
         if (!p) return;
-        var r = Math.max(1.8, 3.4 * p.s);
+        var r = Math.min(7, Math.max(1.8, 3.4 * p.s));
         ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 3 + e * 0.05);
         ctx.fillStyle = '#ffc46b';
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
@@ -288,11 +344,16 @@
   function drawRing(ctx, proj, ring, state, t, isNext) {
     var p = proj.pt(ring.x, ring.z, ring.alt);
     if (!p) return null;
+    /* A ring just threaded is behind the nose in spirit: once it is close
+       ahead it would fill the sky as a giant halo, so retire it. */
+    if (state === 'done' && p.fwd < 430) return null;
     var r = Math.max(9, 34 * p.s);
     var pulse = isNext ? 1 + Math.sin(t * 4.2) * 0.06 : 1;
     r *= pulse;
     ctx.save();
-    if (state === 'done') ctx.globalAlpha = 0.35;
+    if (state === 'done') {
+      ctx.globalAlpha = 0.35 * DE.clamp((p.fwd - 430) / 500, 0, 1);
+    }
     /* Wide dawn halo behind the next ring so the target reads at a
        glance, even small on screen; then hoop and bright core line. */
     if (isNext) {
@@ -392,37 +453,53 @@
       var p = proj.pt(c.x, c.z, c.alt);
       if (!p || p.fwd > 5200) return;
       if (behind !== (p.fwd > 900)) return;
-      var r = c.r * p.s;
+      var r = Math.min(150, c.r * p.s);
       if (r < 4) return;
+      /* Wispy, not opaque: fade with closeness, and fade hard when the
+         cloud sits over frame centre where rings and popups live. */
+      var alpha = 0.20 * DE.clamp((p.fwd - 240) / 900, 0.25, 1);
+      var centreDist = Math.hypot((p.x - W / 2) / 430, (p.y - 300) / 260);
+      if (centreDist < 1) alpha *= 0.30 + 0.70 * centreDist;
       var rnd = DE.rng(c.seed);
-      ctx.fillStyle = 'rgba(255,214,190,0.5)';
+      ctx.fillStyle = 'rgba(255,214,190,' + alpha + ')';
       for (var i = 0; i < c.puff; i++) {
-        var ox = (rnd() - 0.5) * r * 1.7, oy = (rnd() - 0.5) * r * 0.36;
+        var ox = (rnd() - 0.5) * r * 1.15, oy = (rnd() - 0.5) * r * 0.30;
         ctx.beginPath();
-        ctx.ellipse(p.x + ox, p.y + oy, r * (0.5 + rnd() * 0.45),
-                    r * (0.2 + rnd() * 0.14), 0, 0, Math.PI * 2);
+        ctx.ellipse(p.x + ox, p.y + oy, r * (0.34 + rnd() * 0.30),
+                    r * (0.14 + rnd() * 0.10), 0, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = 'rgba(120,80,120,0.28)';
+      ctx.fillStyle = 'rgba(120,80,120,' + alpha * 0.55 + ')';
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y + r * 0.16, r * 1.05, r * 0.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x, p.y + r * 0.13, r * 0.72, r * 0.15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      /* Ember-lit top edge keeps the dawn look at low alpha. */
+      ctx.fillStyle = 'rgba(255,190,130,' + alpha * 0.8 + ')';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y - r * 0.12, r * 0.55, r * 0.10, 0, 0, Math.PI * 2);
       ctx.fill();
     });
   }
 
   function drawBirds(ctx, proj, birds, t) {
-    ctx.strokeStyle = 'rgba(30,24,52,0.9)';
+    ctx.strokeStyle = 'rgba(30,24,52,0.92)';
+    ctx.fillStyle = 'rgba(30,24,52,0.92)';
+    ctx.lineCap = 'round';
     birds.forEach(function (b) {
       var p = proj.pt(b.x, b.z, b.alt);
-      if (!p || p.fwd > 1400) return;
-      var s = Math.max(3, 7 * p.s);
+      if (!p || p.fwd > 1600) return;
+      var s = Math.min(17, Math.max(3.5, 8.5 * p.s));
       var flap = Math.sin(t * 9 + b.phase) * s * 0.55;
-      ctx.lineWidth = Math.max(1.4, s * 0.22);
+      ctx.lineWidth = Math.max(1.6, s * 0.24);
       ctx.beginPath();
       ctx.moveTo(p.x - s, p.y - flap);
       ctx.quadraticCurveTo(p.x - s * 0.3, p.y + s * 0.2, p.x, p.y);
       ctx.quadraticCurveTo(p.x + s * 0.3, p.y + s * 0.2, p.x + s, p.y - flap);
       ctx.stroke();
+      /* Small body so the silhouette reads at a glance. */
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + s * 0.06, s * 0.34, s * 0.15, 0, 0, Math.PI * 2);
+      ctx.fill();
     });
   }
 

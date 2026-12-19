@@ -68,23 +68,35 @@
     ctx.restore();
   }
 
-  /* Compass strip across the top centre, heading bug in the middle. */
+  /* Compass strip across the top centre, heading bug in the middle.
+     Ticks and cardinal letters scroll with the exact (unrounded) heading:
+     iterate absolute 5-degree marks around the heading so marks exist at
+     every heading, not only when the rounded degrees happen to align. */
   function compass(ctx, heading) {
-    var cx = W / 2, y = 34, w = 430;
+    var cx = W / 2, y = 34, w = 430, pxPerDeg = 3.4;
     panel(ctx, cx - w / 2, y - 24, w, 52, 12);
     var deg = DE.compass(heading);
+    var exact = heading * 180 / Math.PI;
     var names = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S',
                   225: 'SW', 270: 'W', 315: 'NW' };
     ctx.save();
     ctx.beginPath(); ctx.rect(cx - w / 2 + 8, y - 24, w - 16, 52); ctx.clip();
-    for (var d = -60; d <= 60; d += 5) {
-      var hd = ((deg + d) % 360 + 360) % 360;
-      var x = cx + d * 3.4;
-      if (hd % 45 === 0) {
-        text(ctx, names[hd], x, y + 6, 24, hd === 0 ? P.ringNext : P.ink);
-      } else if (hd % 15 === 0) {
-        ctx.fillStyle = 'rgba(255,246,227,0.8)';
-        ctx.fillRect(x - 1, y - 12, 2, 12);
+    var first = Math.ceil((exact - 62) / 5) * 5;
+    for (var mark = first; mark <= exact + 62; mark += 5) {
+      var hd = ((mark % 360) + 360) % 360;
+      var x = cx + (mark - exact) * pxPerDeg;
+      var cardinal = hd % 45 === 0;
+      /* Tick: small every 5, taller every 15, tallest at cardinals. */
+      var tickH = cardinal ? 15 : (hd % 15 === 0 ? 11 : 7);
+      ctx.fillStyle = cardinal ? P.ringNext : 'rgba(255,246,227,0.85)';
+      ctx.fillRect(x - (cardinal ? 1.5 : 1), y - 19, cardinal ? 3 : 2, tickH);
+      if (cardinal) {
+        text(ctx, names[hd], x, y + 7, hd % 90 === 0 ? 25 : 20,
+             hd === 0 ? P.ringNext : P.ink);
+      } else if (hd % 30 === 0) {
+        /* Two-digit tens (03, 06, 12 ...) between the cardinals. */
+        var tens = String(hd / 10);
+        text(ctx, (tens.length < 2 ? '0' : '') + tens, x, y + 5, 16, P.dim);
       }
     }
     ctx.restore();
@@ -145,7 +157,7 @@
     if (windSpd >= 8) {
       var gusty = st.sortie.gust > 1.5;
       text(ctx, (gusty ? '⚠ CROSSWIND ' : 'WIND ') + windSpd + ' kt' +
-                (wind.x > 1 ? ' →' : wind.x < -1 ? ' ←' : ''),
+                (wind.x > 1 ? ', pushing right' : wind.x < -1 ? ', pushing left' : ''),
            W / 2, 92, 21, gusty ? P.warn : P.dim);
     }
 
@@ -226,7 +238,7 @@
     ctx.globalAlpha = pulse;
     text(ctx, 'PRESS ENTER OR CLICK TO FLY', W / 2, 528, 36, P.ringNext);
     ctx.globalAlpha = 1;
-    text(ctx, 'W/S throttle · ↑↓ pitch · ←→ / A D roll · SPACE drop · P pause · H help · M mute',
+    text(ctx, 'W/S throttle · Arrows pitch/roll · A/D roll · SPACE drop · P pause · H help · M mute',
          W / 2, 576, 21, P.ink, 'center', '600');
     text(ctx, 'Hold the mouse button off-centre to steer. Watch fuel, hull and the stall.',
          W / 2, 606, 19, P.dim, 'center', '600');
@@ -337,8 +349,8 @@
     text(ctx, 'HOW TO FLY THE DAWNPOST', W / 2, 152, 36, P.ringNext);
     var rows = [
       ['W / S', 'Throttle up / down — fuel burn follows the throttle'],
-      ['↑ / ↓', 'Pitch: climb trades speed, dive buys it back'],
-      ['← → or A / D', 'Roll into a bank; bank turns the nose'],
+      ['Up / Down', 'Pitch: climb trades speed, dive buys it back'],
+      ['Left / Right, A / D', 'Roll into a bank; bank turns the nose'],
       ['Mouse hold', 'Steer toward the pointer while held'],
       ['SPACE', 'Drop a mail crate (Cargo Run) — lead the buoy'],
       ['P · R · H · M', 'Pause · restart sortie · help · mute'],

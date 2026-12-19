@@ -72,13 +72,15 @@
     }
   });
 
-  /* Clouds drift slowly east; positions wrap around the play area. */
+  /* Clouds drift slowly east; positions wrap around the play area.
+     Kept small and high so they dress the dawn sky without swallowing
+     rings or the HUD; the renderer fades them further near frame centre. */
   function makeClouds() {
     var rnd = DE.rng(4242), clouds = [];
-    for (var i = 0; i < 42; i++) {
+    for (var i = 0; i < 30; i++) {
       clouds.push({
         x: -2600 + rnd() * 5200, z: 600 - rnd() * 6800,
-        alt: 260 + rnd() * 260, r: 90 + rnd() * 190, puff: 3 + Math.floor(rnd() * 3),
+        alt: 300 + rnd() * 240, r: 52 + rnd() * 92, puff: 3 + Math.floor(rnd() * 3),
         seed: Math.floor(rnd() * 100000)
       });
     }

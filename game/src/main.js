@@ -498,9 +498,13 @@
     } else if (name === 'landing') {
       st.screen = 'flying';
       st.sortieIdx = 2; st.sortie = DE.missions.SORTIES[2];
-      st.rings = DE.missions.ringCourse(3); st.ringIdx = 4;
+      /* Storm rings already threaded: none left to draw, so no completed
+         ring halo hangs over the approach — the runway is the subject. */
+      st.rings = []; st.ringIdx = 0;
       st.landingPhase = true;
-      st.plane = scenicPlane(92, -4460, 96, 0.05, -0.2, 47, 0.34);
+      /* Close and low on final, offset left of centreline and correcting
+         right, so the lit strip runs big up the centre-right of frame. */
+      st.plane = scenicPlane(110, -4820, 70, 0.055, -0.16, 47, 0.34);
       st.plane.pitch = -0.06; st.plane.vy = -3.4;
       st.plane.fuel = 41; st.plane.hull = 76;
       st.score = 3120; st.sortieScore = 1480; st.combo = 0;
@@ -510,7 +514,12 @@
       st.messageUntil = time + 99;
     } else if (name === 'victory') {
       st.screen = 'victory';
-      st.plane = scenicPlane(150, -5200, 150, 0, 0.16, 54, 0.5);
+      st.sortieIdx = 2; st.sortie = DE.missions.SORTIES[2];
+      /* High over the sea south of Emberwick, nose north-east toward the
+         sun: dawn sky, glitter path and islands frame the panel instead
+         of one island filling the background. Plane sits low and small. */
+      st.plane = scenicPlane(-120, -250, 260, 0.34, 0.18, 54, 0.5);
+      st.planeOpts = { y: 196, scale: 0.7 };
       st.medals = ['Gold', 'Silver', 'Gold'];
       st.sortieScores = [2740, 1830, 2510];
       st.score = 7080;
@@ -539,21 +548,30 @@
       st.screen = 'flying';
       st.sortieIdx = 0; st.sortie = DE.missions.SORTIES[0];
       st.rings = DE.missions.ringCourse(1); st.ringIdx = 1;
-      st.plane = scenicPlane(-28, 55, 208, -0.222, -0.34, 66, 0.76);
+      /* Halfway to ring 2 on its exact bearing, so the next ring looms
+         large at frame centre with Emberwick village lower-left and the
+         lighthouse (beam sweeping right) mid-right. */
+      st.plane = scenicPlane(-100, -470, 216, -0.31, -0.34, 66, 0.76);
       st.plane.fuel = 72; st.plane.hull = 88;
       st.score = 0; st.sortieScore = 1185; st.combo = 3;
       st.windNow = { x: 2.5, z: 0 };
       st.objectiveText = 'Ring 2 of 8 — centre it for combo';
-      st.popups.push({ text: 'CENTRED! +510', x: DE.W / 2, y: 292,
+      st.popups.push({ text: 'CENTRED! +510', x: DE.W / 2, y: 232,
                        color: '#fff0b0', size: 42, life: 1.4, maxLife: 1.5 });
-      st.popups.push({ text: 'COMBO ×3', x: DE.W / 2, y: 338,
+      st.popups.push({ text: 'COMBO ×3', x: DE.W / 2, y: 274,
                        color: '#ffb35c', size: 30, life: 1.4, maxLife: 1.5 });
-      /* A few birds and exhaust puffs for life. */
-      for (var i = 0; i < 5; i++) {
-        st.birds.push({ x: -560 + i * 30, z: -1450 + (i % 2) * 40,
-                        alt: 240 + i * 4, phase: i * 1.3, vx: -8 });
+      /* A V of birds crossing upper-left of the ring, placed in plane
+         space (forward/lateral metres) so the formation reads on screen. */
+      for (var i = 0; i < 7; i++) {
+        var lat = -225 + (i - 3) * 48;
+        var fwd = 650 - Math.abs(i - 3) * 46;
+        st.birds.push({
+          x: st.plane.x + Math.sin(-0.31) * fwd + Math.cos(-0.31) * lat,
+          z: st.plane.z - Math.cos(-0.31) * fwd + Math.sin(-0.31) * lat,
+          alt: 294 - Math.abs(i - 3) * 3, phase: i * 1.3, vx: -8
+        });
       }
-      burst(-10, 120, 200, '#cfc4ae', 10, 6, 5, 0.35);
+      burst(-84, -420, 208, '#cfc4ae', 10, 6, 5, 0.35);
     }
     say('Dawnpost Emberline — ' + name + ' pose');
   }

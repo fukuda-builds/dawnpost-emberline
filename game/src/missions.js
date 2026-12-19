@@ -30,9 +30,9 @@
   ];
 
   var REFITS = [
-    { id: 'tank', name: 'Long-Range Tank', icon: '⛽',
+    { id: 'tank', name: 'Long-Range Tank', icon: '●',
       desc: '+30 fuel on every sortie. Firewall the throttle without watching the gauge.' },
-    { id: 'hull', name: 'Reinforced Hull', icon: '🛡',
+    { id: 'hull', name: 'Reinforced Hull', icon: '■',
       desc: '+30 hull and a full repair. Birds, spray and gusts hurt less.' },
     { id: 'prop', name: 'Big Ember Prop', icon: '✦',
       desc: 'Stronger thrust and a faster top end. Climbs out of trouble.' }
